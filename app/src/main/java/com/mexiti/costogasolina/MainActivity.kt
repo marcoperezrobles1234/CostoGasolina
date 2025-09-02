@@ -5,8 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -15,25 +19,37 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mexiti.costogasolina.ui.theme.CostoGasolinaTheme
+import java.text.NumberFormat
+import java.time.format.TextStyle
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             CostoGasolinaTheme {
-                // A surface container using the 'background' color from the theme
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    CostGasLayout("Android")
+                    CostGasLayout(
+                        "Android",
+                        modifier = Modifier.background(colorResource(R.color.light_gray))
+                    )
                 }
             }
         }
@@ -41,67 +57,132 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun CostGasLayout(name: String) {
-    Column {
+fun CostGasLayout(
+    name: String,
+    modifier: Modifier = Modifier // <- parámetro agregado
+) {
+    var precioLitroEntrada by remember { mutableStateOf("") }
+    var cantLitrosEntrada by remember { mutableStateOf("") }
+    var propinaEntrada by remember { mutableStateOf("") }
+
+    val precioLitro = precioLitroEntrada.toDoubleOrNull() ?: 0.0
+    val cantLitros = cantLitrosEntrada.toDoubleOrNull() ?: 0.0
+    val propina = propinaEntrada.toDoubleOrNull() ?: 0.0
+    val total = calcular(precioLitro, cantLitros, propina)
+    var isChecked by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(16.dp) ,// opcional, para que no quede pegado al borde
+        verticalArrangement = Arrangement.Center, // centra verticalmente
+        horizontalAlignment = Alignment.CenterHorizontally // centra horizontalmente
+    ) {
+
+
+
         Text(
             text = stringResource(R.string.calcular_monto),
-
+            style = androidx.compose.ui.text.TextStyle(
+                fontSize = 30.sp,           // 👈 tamaño de letra (puedes probar 20.sp, 24.sp, etc.)
+                fontWeight = FontWeight.Bold // 👈 negritas
             )
-       EditNumberField(
-           label = R.string.ingresa_gasolina,
-           leadingIcon = R.drawable.money_gas ,
-           keyboardsOptions = KeyboardOptions.Default.copy(
-               keyboardType = KeyboardType.Number,
-               imeAction = ImeAction.Next
-           ),
-           value = "10.0",
-           onValueChanged = {}
-       )
-        TextField(
-            value = stringResource(R.string.litros),
-            onValueChange = {}
+            )
+
+        EditNumberField(
+            label = R.string.ingresa_gasolina,
+            leadingIcon = R.drawable.money_gas,
+            keyboardsOptions = KeyboardOptions.Default.copy(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next
+            ),
+            value = precioLitroEntrada,
+            onValueChanged = { precioLitroEntrada = it }
         )
-        TextField(
-            value = stringResource(R.string.propina) ,
-            onValueChange = {}
+
+        EditNumberField(
+            label = R.string.litros,
+            leadingIcon = R.drawable.gasolina,
+            keyboardsOptions = KeyboardOptions.Default.copy(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next
+            ),
+            value = cantLitrosEntrada,
+            onValueChanged = { cantLitrosEntrada = it }
         )
-        Switch(
-            checked = false,
-            onCheckedChange =  {}
+
+        EditNumberField(
+            label = R.string.propina,
+            leadingIcon = R.drawable.baseline_monetization_on_24,
+            keyboardsOptions = KeyboardOptions.Default.copy(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Next
+            ),
+            value = propinaEntrada,
+            onValueChanged = {
+                if (isChecked) { // Solo cambia si el switch está encendido
+                    propinaEntrada = it
+                }
+            },
+            enabled = isChecked // <- Aquí se habilita/deshabilita el campo
+
         )
         Text(
-            text = "Total:  $"
+            text = "¿Desea agregar propina?",
+
+        )
+        Switch(
+            checked = isChecked,
+            onCheckedChange = {
+                isChecked = it
+            }
         )
 
+        Text(
+            text = stringResource(R.string.monto_total, total),
+            style = androidx.compose.ui.text.TextStyle(
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold
+            )
+            )
     }
-
 }
 
 @Composable
 fun EditNumberField(
     @StringRes label: Int,
     @DrawableRes leadingIcon: Int,
-    keyboardsOptions:KeyboardOptions,
+    keyboardsOptions: KeyboardOptions,
     value: String,
     onValueChanged: (String) -> Unit,
-    modifier: Modifier = Modifier
-){
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
     TextField(
-        label = { Text(text = stringResource(id = label))  },
+        label = { Text(text = stringResource(id = label)) },
         value = value,
         singleLine = true,
-        leadingIcon = { Icon(painter = painterResource(id = leadingIcon) , contentDescription = null) },
+        leadingIcon = { Icon(painter = painterResource(id = leadingIcon), contentDescription = null) },
         keyboardOptions = keyboardsOptions,
-        modifier = modifier,
-        onValueChange = onValueChanged
+        modifier = modifier
+            .fillMaxWidth(),
+                onValueChange = onValueChanged,
+        enabled = enabled
     )
-
 }
 
 @Preview(showBackground = true)
 @Composable
 fun CostGasLayoutPreview() {
     CostoGasolinaTheme {
-        CostGasLayout("Android")
+        CostGasLayout(
+            "Android",
+            modifier = Modifier.background(colorResource(R.color.light_gray))
+        )
     }
+}
+
+private fun calcular(precio: Double, cantidad: Double, propina: Double): String {
+    val monto = precio * cantidad + propina
+    return NumberFormat.getCurrencyInstance().format(monto)
 }
