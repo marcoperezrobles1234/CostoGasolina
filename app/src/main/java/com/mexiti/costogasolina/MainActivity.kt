@@ -61,6 +61,7 @@ fun CostGasLayout(
     name: String,
     modifier: Modifier = Modifier // <- parámetro agregado
 ) {
+    var isChecked by remember { mutableStateOf(false) }
     var precioLitroEntrada by remember { mutableStateOf("") }
     var cantLitrosEntrada by remember { mutableStateOf("") }
     var propinaEntrada by remember { mutableStateOf("") }
@@ -68,8 +69,9 @@ fun CostGasLayout(
     val precioLitro = precioLitroEntrada.toDoubleOrNull() ?: 0.0
     val cantLitros = cantLitrosEntrada.toDoubleOrNull() ?: 0.0
     val propina = propinaEntrada.toDoubleOrNull() ?: 0.0
-    val total = calcular(precioLitro, cantLitros, propina)
-    var isChecked by remember { mutableStateOf(false) }
+    val total = calcular(precioLitro, cantLitros, if (isChecked) propina else 0.0)
+
+
 
     Column(
         modifier = modifier
@@ -119,12 +121,7 @@ fun CostGasLayout(
                 imeAction = ImeAction.Next
             ),
             value = propinaEntrada,
-            onValueChanged = {
-                if (isChecked) { // Solo cambia si el switch está encendido
-                    propinaEntrada = it
-                }
-            },
-            enabled = isChecked // <- Aquí se habilita/deshabilita el campo
+            onValueChanged = { propinaEntrada = it }
 
         )
         Text(
@@ -166,8 +163,7 @@ fun EditNumberField(
         keyboardOptions = keyboardsOptions,
         modifier = modifier
             .fillMaxWidth(),
-                onValueChange = onValueChanged,
-        enabled = enabled
+                onValueChange = onValueChanged
     )
 }
 
